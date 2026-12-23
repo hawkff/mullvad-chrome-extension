@@ -424,15 +424,20 @@ export function App({ context }: { context: BrowserContext }) {
       : routing?.enabled || routing?.randomMode
         ? "The check couldn't get through the proxy. If websites don't load, connect Mullvad VPN or turn the proxy off."
         : "The connection check failed. Make sure you're online and Mullvad VPN is connected.";
+  // The same engine builds the PAC, so this matches what the browser does.
+  const route =
+    routing && canonical.ok
+      ? engine.route(canonical.value, {
+          settings: routing,
+          servers,
+          sessionSeed: "preview",
+        })
+      : undefined;
+  // An exclusion of the website or its parent domain outranks a site location.
+  const routeExcluded = route?.kind === "direct" && route.reason === "excluded";
   const siteRoute = (() => {
-    if (!routing || !canonical.ok) return "";
-    // The same engine builds the PAC, so this matches what the browser does.
+    if (!routing || !route) return "";
     // Local addresses bypass the proxy before random mode applies.
-    const route = engine.route(canonical.value, {
-      settings: routing,
-      servers,
-      sessionSeed: "preview",
-    });
     if (route.kind === "direct" && route.reason === "local")
       return "Local address. It always connects directly.";
     if (routing.randomMode)
@@ -442,7 +447,7 @@ export function App({ context }: { context: BrowserContext }) {
         ? "Blocked until you choose an available location."
         : "Load the server list to see where this website goes.";
     if (route.kind === "direct")
-      return route.reason === "excluded"
+      return routeExcluded
         ? "Excluded. It connects directly."
         : "Connects directly. Choose a location to proxy only this website.";
     const server = servers.find((row) => row.id === route.serverId);
@@ -618,7 +623,7 @@ export function App({ context }: { context: BrowserContext }) {
     <div className="actions">
       <button
         type="button"
-        disabled={!canonical.ok}
+        disabled={!canonical.ok || routeExcluded}
         onClick={() => openPicker("site")}
       >
         Choose site location

@@ -179,7 +179,12 @@ test("status summary names route exceptions and any non-Mullvad address", () => 
       status: "ready",
       updatedAt: 1,
       value: [
-        { ip: "198.51.100.53", isMullvad: true, hostname: "se-got-dns-001" },
+        {
+          ip: "198.51.100.53",
+          isMullvad: true,
+          isQuad9: false,
+          hostname: "se-got-dns-001",
+        },
       ],
     }),
   ).toEqual(["on", "Mullvad · 1 resolver", "se-got-dns-001"]);
@@ -188,14 +193,54 @@ test("status summary names route exceptions and any non-Mullvad address", () => 
       status: "ready",
       updatedAt: 1,
       value: [
-        { ip: "198.51.100.53", isMullvad: true, hostname: "se-got-dns-001" },
+        {
+          ip: "198.51.100.53",
+          isMullvad: true,
+          isQuad9: false,
+          hostname: "se-got-dns-001",
+        },
         {
           ip: "203.0.113.9",
           isMullvad: false,
+          isQuad9: false,
           hostname: "",
           organization: "Example ISP",
         },
       ],
+    }),
+  ).toEqual([
+    "error",
+    "Not Mullvad · 1 of 2 resolvers",
+    "203.0.113.9 (Example ISP)",
+  ]);
+});
+
+test("Quad9 is a warning, not a leak, unless another resolver leaks", () => {
+  const quad9 = {
+    ip: "192.0.2.9",
+    isMullvad: false,
+    isQuad9: true,
+    hostname: "",
+    organization: "Quad9",
+  };
+  const dnsStatus = (...value: (typeof quad9)[]) =>
+    checkStatus({ status: "ready", updatedAt: 1, value });
+  expect(dnsStatus(quad9)).toEqual(["warn", "Quad9 · 1 resolver", "Quad9"]);
+  expect(
+    dnsStatus(quad9, {
+      ...quad9,
+      ip: "198.51.100.53",
+      isMullvad: true,
+      isQuad9: false,
+      hostname: "se-got-dns-001",
+    }),
+  ).toEqual(["warn", "Quad9 · 1 of 2 resolvers", "Quad9, se-got-dns-001"]);
+  expect(
+    dnsStatus(quad9, {
+      ...quad9,
+      ip: "203.0.113.9",
+      isQuad9: false,
+      organization: "Example ISP",
     }),
   ).toEqual([
     "error",

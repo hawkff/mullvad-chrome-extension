@@ -35,6 +35,8 @@ const tab = {
     : "https://news.example.org/story",
 };
 if (location.search.includes("local")) state.settings.routing.randomMode = true;
+if (location.search.includes("excluded"))
+  state.settings.routing.exclusions = ["example.org"];
 if (location.search.includes("retired")) state.favorites = ["retired-relay"];
 if (location.search.includes("stale") && state.servers.status === "ready")
   state.servers.updatedAt = 1;
@@ -124,7 +126,12 @@ Object.defineProperty(globalThis, "chrome", {
                   status: "ready",
                   updatedAt: Date.now(),
                   value: [
-                    { ip: "198.51.100.53", isMullvad: true, hostname: "dns" },
+                    {
+                      ip: "198.51.100.53",
+                      isMullvad: true,
+                      isQuad9: false,
+                      hostname: "dns",
+                    },
                   ],
                 },
               },

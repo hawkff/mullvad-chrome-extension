@@ -135,6 +135,7 @@ export const isSnapshot = shape({
         shape({
           ip: text,
           isMullvad: bool,
+          isQuad9: bool,
           hostname: text,
           country: optional(text),
           organization: optional(text),
@@ -253,11 +254,15 @@ export function checkStatus(state: Observed): [Tone, string, string] {
   }
   const rows = state.value;
   if (!rows.length) return ["warn", "No resolvers found", ""];
-  const leaks = rows.filter((row) => !row.isMullvad);
+  // Like upstream, Quad9 is no leak, but its lookups bypass the VPN server's DNS.
+  const leaks = rows.filter((row) => !row.isMullvad && !row.isQuad9);
+  const quad9 = rows.filter((row) => row.isQuad9).length;
+  const share = (count: number) =>
+    `${count < rows.length ? `${count} of ` : ""}${plural(rows.length, "resolver")}`;
   if (!leaks.length)
     return [
-      "on",
-      `Mullvad · ${plural(rows.length, "resolver")}`,
+      quad9 ? "warn" : "on",
+      quad9 ? `Quad9 · ${share(quad9)}` : `Mullvad · ${share(rows.length)}`,
       [
         ...new Set(
           rows.map((row) => row.hostname || row.organization || row.ip),
@@ -267,7 +272,7 @@ export function checkStatus(state: Observed): [Tone, string, string] {
   // Name only the failing resolvers, so a mixed result shows which ones leak.
   return [
     "error",
-    `Not Mullvad · ${leaks.length < rows.length ? `${leaks.length} of ` : ""}${plural(rows.length, "resolver")}`,
+    `Not Mullvad · ${share(leaks.length)}`,
     leaks
       .map((row) =>
         row.organization ? `${row.ip} (${row.organization})` : row.ip,
