@@ -229,6 +229,15 @@ test("Quad9 is a warning, not a leak, unless another resolver leaks", () => {
   expect(
     dnsStatus(quad9, {
       ...quad9,
+      ip: "198.51.100.53",
+      isMullvad: true,
+      isQuad9: false,
+      hostname: "se-got-dns-001",
+    }),
+  ).toEqual(["warn", "Quad9 · 1 of 2 resolvers", "Quad9, se-got-dns-001"]);
+  expect(
+    dnsStatus(quad9, {
+      ...quad9,
       ip: "203.0.113.9",
       isQuad9: false,
       organization: "Example ISP",
