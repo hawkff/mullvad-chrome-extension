@@ -7,6 +7,7 @@ import {
   type ProxyOwnership,
   type ProxyStatus,
   type Server,
+  type SiteRule,
   type Snapshot,
 } from "../shared/state";
 import { proxyStatus } from "../shared/status";
@@ -113,7 +114,6 @@ export class Controller {
   private session: Session = { seed: "", pool: [] };
   private servers: Snapshot["servers"] = { status: "unknown" };
   private privateEpoch = 0;
-  private startupError = false;
   private privateWindows = new Set<number>();
   private download?: Promise<{ value: Server[]; updatedAt: number }>;
   private allowed(): Promise<boolean> {
@@ -206,7 +206,6 @@ export class Controller {
     try {
       if (saved !== undefined) this.state = validateStored(saved);
     } catch {
-      this.startupError = true;
       throw new Failure(
         "internal",
         "Your saved settings couldn't be read. The proxy and settings weren't changed.",
@@ -230,10 +229,8 @@ export class Controller {
     }
     await this.saveSession();
     this.initialized = true;
-    if (!this.startupError) {
-      // Chrome retains PAC across worker suspension; reconcile only validated state.
-      await this.reconcile(this.state, "regular", false);
-    }
+    // Chrome retains PAC across worker suspension; reconcile only validated state.
+    await this.reconcile(this.state, "regular", false);
   }
   private catalog(): Server[] {
     return this.servers.status === "ready"
@@ -539,6 +536,12 @@ export class Controller {
       )
         throw new Failure("invalid-input", "Choose a server that's online.");
     };
+    // Replaces in place, so a changed rule keeps its position in the list.
+    const setRule = (rule: SiteRule) => {
+      const index = routing.rules.findIndex((row) => row.host === rule.host);
+      if (index < 0) routing.rules.push(rule);
+      else routing.rules[index] = rule;
+    };
     // validateCommand has already canonicalized every host in the command.
     switch (command.type) {
       case "snapshot":
@@ -609,14 +612,9 @@ export class Controller {
       case "server.select": {
         checkServer(command.serverId);
         const site = command.host;
-        if (site) {
-          routing.rules = routing.rules.filter((rule) => rule.host !== site);
-          routing.rules.push({
-            host: site,
-            enabled: true,
-            serverId: command.serverId,
-          });
-        } else {
+        if (site)
+          setRule({ host: site, enabled: true, serverId: command.serverId });
+        else {
           routing.globalServerId = command.serverId;
           routing.enabled = true;
         }
@@ -650,8 +648,7 @@ export class Controller {
         const existing = routing.rules.find((row) => row.host === rule.host);
         if (rule.enabled || !existing || existing.serverId !== rule.serverId)
           checkServer(rule.serverId);
-        routing.rules = routing.rules.filter((row) => row.host !== rule.host);
-        routing.rules.push(rule);
+        setRule(rule);
         break;
       }
       case "rule.remove":
@@ -885,7 +882,11 @@ export class Controller {
   privateWindowCreated(window: chrome.windows.Window): void {
     if (!window.incognito || window.id === undefined) return;
     this.privateWindows.add(window.id);
-    this.enqueue(() => this.savePrivateWindows());
+    this.enqueue(async () => {
+      // A sleeping worker must record the new window before the known ones can close.
+      await this.initialize();
+      await this.savePrivateWindows();
+    });
   }
   privateWindowChanged(windowId?: number): void {
     const removedPrivate =

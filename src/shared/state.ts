@@ -90,6 +90,7 @@ export interface ConnectionObservation {
 export interface DnsObservation {
   ip: string;
   isMullvad: boolean;
+  isQuad9: boolean;
   hostname: string;
   country?: string;
   organization?: string;
@@ -139,5 +140,4 @@ export interface Snapshot {
   favorites: string[];
 }
 export type ValidationResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
+  { ok: true; value: T } | { ok: false; error: string };

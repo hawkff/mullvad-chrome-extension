@@ -51,7 +51,7 @@ The same steps work in Chromium and in Chromium-based browsers such as Helium.
 
 To update, unzip the new release into the same folder and click the reload button on the extension's card in `chrome://extensions`. Restarting Chrome isn't enough. It keeps running the old background script until you click reload. Chrome ties an unpacked extension's settings to its folder, so a different folder starts with empty settings.
 
-To build it yourself, install [Bun](https://bun.sh) 1.4.3 or later and run:
+To build it yourself, install [Bun](https://bun.sh) 1.5.0 or later and run:
 
 ```sh
 bun install --frozen-lockfile
@@ -93,6 +93,7 @@ The browser tests need `chromium`, `Xvfb` and `xdotool` on your `PATH`. A missin
 - Chrome applies the routing as a mandatory PAC script with no direct fallback. When a website's proxy server is offline or gone from Mullvad's server list, that website fails to load instead of connecting directly.
 - Other apps, and Chrome with the extension turned off, connect without the proxy. The extension isn't a system-wide kill switch.
 - The connection check tests the route its own requests take. When the current website takes a different route, the popup says the results don't apply to it.
+- The DNS check shows Quad9 as a warning. Its lookups are encrypted, but they don't use your VPN server's DNS.
 - Chrome's WebRTC setting blocks UDP traffic that would bypass the proxy. WebRTC itself stays on.
 - Proxied websites resolve DNS through the proxy. Chrome has no per-site proxy DNS option like Firefox's, so the importer rejects Firefox exports that turn it off.
 

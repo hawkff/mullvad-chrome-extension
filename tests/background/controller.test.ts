@@ -400,6 +400,40 @@ test("worker restart restores only the same live private session", async () => {
   await snapshot(new Controller(routingCore));
   expect(JSON.stringify(session)).not.toContain("privateState");
 });
+test("a private session follows its windows while the worker sleeps between events", async () => {
+  let ids = [7];
+  Object.assign(chrome.windows, {
+    getAll: async () => ids.map((id) => ({ id, incognito: true })),
+  });
+  await new Controller(routingCore).client({
+    type: "server.select",
+    serverId: "internal-default",
+    context: "incognito",
+  });
+  // Each event wakes a new worker. A rejected command waits for its queue without initializing it.
+  const wake = async (
+    open: number[],
+    event: (worker: InstanceType<typeof Controller>) => void,
+  ) => {
+    ids = open;
+    const worker = new Controller(routingCore);
+    event(worker);
+    await worker.execute({ type: "eval" });
+  };
+  const created = (id: number) => (worker: InstanceType<typeof Controller>) =>
+    worker.privateWindowCreated({
+      id,
+      incognito: true,
+    } as chrome.windows.Window);
+  await wake([7, 8], created(8));
+  await wake([8], (worker) => worker.privateWindowChanged(7));
+  expect(
+    (await snapshot(new Controller(routingCore), "incognito")).incognitoProxy,
+  ).toMatchObject({ applied: true, settingScope: "incognito_session_only" });
+  await wake([], (worker) => worker.privateWindowChanged(8));
+  await wake([9], created(9));
+  expect(JSON.stringify(session)).not.toContain("privateState");
+});
 test("private disable installs a confirmed session-only DIRECT override, not regular inheritance", async () => {
   const controller = new Controller(routingCore);
   await controller.client({
@@ -758,6 +792,25 @@ describe("real-core persisted routing", () => {
       }
     });
   }
+  test("changing a rule keeps its place in the list", async () => {
+    const controller = new Controller();
+    const serverId = "internal-default";
+    for (const host of ["a.example", "b.example"])
+      await controller.client({ type: "server.select", serverId, host });
+    await controller.client({
+      type: "rule.upsert",
+      rule: { host: "a.example", enabled: false, serverId },
+    });
+    await controller.client({
+      type: "server.select",
+      serverId,
+      host: "a.example",
+    });
+    expect((await snapshot(controller)).settings.routing.rules).toEqual([
+      { host: "a.example", enabled: true, serverId },
+      { host: "b.example", enabled: true, serverId },
+    ]);
+  });
   test("fresh enable chooses internal default and survives worker and browser restart", async () => {
     const controller = new Controller();
     expect(

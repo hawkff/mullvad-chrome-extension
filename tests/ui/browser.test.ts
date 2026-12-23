@@ -209,6 +209,16 @@ test("App browser workflows, responsive layout and keyboard focus", async () => 
     await wait(
       "document.body.textContent.includes('Local address. It always connects directly.')",
     );
+    // An exclusion, also a parent domain's, outranks a site location, so none can be chosen.
+    await cdp("Page.navigate", { url: `${server.url}popup.html?excluded` });
+    await wait(
+      "document.body.textContent.includes('Excluded. It connects directly.')",
+    );
+    expect(
+      await evaluate(
+        "Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Choose site location').disabled",
+      ),
+    ).toBe(true);
     // A favorite that left the server list keeps its star so it can be removed,
     // also when the loaded list is empty.
     for (const query of ["retired", "retired&empty"]) {

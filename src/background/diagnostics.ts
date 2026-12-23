@@ -50,6 +50,7 @@ export function dns(input: unknown): DnsObservation[] {
       !object(row) ||
       !ip(row.ip) ||
       typeof row.mullvad_dns !== "boolean" ||
+      (row.quad9_dns !== undefined && typeof row.quad9_dns !== "boolean") ||
       (row.mullvad_dns_hostname !== undefined &&
         (typeof row.mullvad_dns_hostname !== "string" ||
           row.mullvad_dns_hostname.length > 256))
@@ -58,6 +59,7 @@ export function dns(input: unknown): DnsObservation[] {
     return {
       ip: row.ip,
       isMullvad: row.mullvad_dns,
+      isQuad9: row.quad9_dns === true,
       hostname:
         row.mullvad_dns_hostname === undefined ? "" : row.mullvad_dns_hostname,
       country: optional(row.country),

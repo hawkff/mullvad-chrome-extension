@@ -23,6 +23,12 @@ test("strict diagnostic observations and DNS shapes", () => {
       ?.isMullvad,
   ).toBe(false);
 });
+test("DNS observations name Quad9 resolvers", () => {
+  const row = { ip: "192.0.2.1", mullvad_dns: false };
+  expect(dns([{ ...row, quad9_dns: true }])[0]?.isQuad9).toBe(true);
+  expect(dns([row])[0]?.isQuad9).toBe(false);
+  expect(() => dns([{ ...row, quad9_dns: "yes" }])).toThrow();
+});
 test("rejects unapproved origins before fetch", async () => {
   globalThis.fetch = (() => {
     throw new Error("must not fetch");
@@ -80,6 +86,7 @@ test("JSON requests negotiate DNS JSON without changing request restrictions", a
     {
       ip: "192.0.2.1",
       isMullvad: false,
+      isQuad9: false,
       hostname: "",
       country: undefined,
       organization: undefined,
