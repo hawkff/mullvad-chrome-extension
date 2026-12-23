@@ -114,7 +114,8 @@ export class Controller {
   private session: Session = { seed: "", pool: [] };
   private servers: Snapshot["servers"] = { status: "unknown" };
   private privateEpoch = 0;
-  private privateWindows = new Set<number>();
+  // Unknown until initialize() lists them, so an early close is never taken for the last one.
+  private privateWindows?: Set<number>;
   private download?: Promise<{ value: Server[]; updatedAt: number }>;
   private allowed(): Promise<boolean> {
     return chrome.extension.isAllowedIncognitoAccess();
@@ -133,7 +134,7 @@ export class Controller {
   }
   private async savePrivateWindows(): Promise<void> {
     if (!this.session.privateState) return;
-    this.session.privateWindows = [...this.privateWindows];
+    this.session.privateWindows = [...(this.privateWindows ?? [])];
     await this.saveSession();
   }
   private async endPrivate(): Promise<void> {
@@ -179,11 +180,12 @@ export class Controller {
         };
       }
     }
-    this.privateWindows = new Set(
+    const openPrivate = new Set(
       (await chrome.windows.getAll({}))
         .filter((window) => window.incognito && window.id !== undefined)
         .map((window) => window.id as number),
     );
+    this.privateWindows = openPrivate;
     const rawSession = await read(chrome.storage.session, SESSION);
     if (
       object(rawSession) &&
@@ -217,14 +219,14 @@ export class Controller {
       (await this.allowed()) &&
       Array.isArray(rawSession.privateWindows) &&
       rawSession.privateWindows.some(
-        (id: unknown) => typeof id === "number" && this.privateWindows.has(id),
+        (id: unknown) => typeof id === "number" && openPrivate.has(id),
       ) &&
       typeof rawSession.privateSeed === "string" &&
       /^[a-f0-9-]{36}$/.test(rawSession.privateSeed) &&
       (await this.privateOpen())
     ) {
       this.session.privateSeed = rawSession.privateSeed;
-      this.session.privateWindows = [...this.privateWindows];
+      this.session.privateWindows = [...openPrivate];
       this.session.privateState = validateStored(rawSession.privateState);
     }
     await this.saveSession();
@@ -435,7 +437,7 @@ export class Controller {
     try {
       if (context === "incognito") {
         this.session.privateSeed ??= crypto.randomUUID();
-        this.session.privateWindows = [...this.privateWindows];
+        this.session.privateWindows = [...(this.privateWindows ?? [])];
       }
       if (routing || (context === "incognito" && !this.session.privateState))
         await this.reconcile(next, context, true);
@@ -881,7 +883,7 @@ export class Controller {
   }
   privateWindowCreated(window: chrome.windows.Window): void {
     if (!window.incognito || window.id === undefined) return;
-    this.privateWindows.add(window.id);
+    this.privateWindows?.add(window.id);
     this.enqueue(async () => {
       // A sleeping worker must record the new window before the known ones can close.
       await this.initialize();
@@ -890,8 +892,8 @@ export class Controller {
   }
   privateWindowChanged(windowId?: number): void {
     const removedPrivate =
-      windowId !== undefined && this.privateWindows.delete(windowId);
-    const ended = removedPrivate && this.privateWindows.size === 0;
+      windowId !== undefined && this.privateWindows?.delete(windowId);
+    const ended = removedPrivate && this.privateWindows?.size === 0;
     if (ended) this.privateEpoch++;
     // Permission events may concern unrelated permissions, not Incognito opt-in.
     const permission =

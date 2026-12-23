@@ -254,7 +254,7 @@ export function checkStatus(state: Observed): [Tone, string, string] {
   }
   const rows = state.value;
   if (!rows.length) return ["warn", "No resolvers found", ""];
-  // Quad9 lookups are encrypted, so they are no leak, but they bypass the VPN server's DNS.
+  // Like upstream, Quad9 is no leak, but its lookups bypass the VPN server's DNS.
   const leaks = rows.filter((row) => !row.isMullvad && !row.isQuad9);
   const quad9 = rows.filter((row) => row.isQuad9).length;
   const share = (count: number) =>

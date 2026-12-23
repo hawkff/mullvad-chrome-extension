@@ -426,12 +426,17 @@ test("a private session follows its windows while the worker sleeps between even
       incognito: true,
     } as chrome.windows.Window);
   await wake([7, 8], created(8));
+  // This window is gone before the worker learns which others are open.
+  await wake([7, 8], (worker) => {
+    created(9)(worker);
+    worker.privateWindowChanged(9);
+  });
   await wake([8], (worker) => worker.privateWindowChanged(7));
   expect(
     (await snapshot(new Controller(routingCore), "incognito")).incognitoProxy,
   ).toMatchObject({ applied: true, settingScope: "incognito_session_only" });
   await wake([], (worker) => worker.privateWindowChanged(8));
-  await wake([9], created(9));
+  await wake([10], created(10));
   expect(JSON.stringify(session)).not.toContain("privateState");
 });
 test("private disable installs a confirmed session-only DIRECT override, not regular inheritance", async () => {

@@ -93,7 +93,7 @@ The browser tests need `chromium`, `Xvfb` and `xdotool` on your `PATH`. A missin
 - Chrome applies the routing as a mandatory PAC script with no direct fallback. When a website's proxy server is offline or gone from Mullvad's server list, that website fails to load instead of connecting directly.
 - Other apps, and Chrome with the extension turned off, connect without the proxy. The extension isn't a system-wide kill switch.
 - The connection check tests the route its own requests take. When the current website takes a different route, the popup says the results don't apply to it.
-- The DNS check shows Quad9 as a warning. Its lookups are encrypted, but they don't use your VPN server's DNS.
+- The DNS check shows Quad9 as a warning, because its lookups don't use your VPN server's DNS.
 - Chrome's WebRTC setting blocks UDP traffic that would bypass the proxy. WebRTC itself stays on.
 - Proxied websites resolve DNS through the proxy. Chrome has no per-site proxy DNS option like Firefox's, so the importer rejects Firefox exports that turn it off.
 
